@@ -1,5 +1,10 @@
 # behaviortree-c
 
+[![test](https://github.com/vkopitsa/behaviortree-c/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/vkopitsa/behaviortree-c/actions/workflows/test.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+![C99](https://img.shields.io/badge/C-99-00599C.svg)
+![Cortex-M0+](https://img.shields.io/badge/Cortex--M0%2B-384%20bytes-brightgreen.svg)
+
 A behaviour tree for microcontrollers and small devices. A C99 port of
 [behaviortree-go](https://github.com/vkopitsa/behaviortree-go).
 
@@ -9,6 +14,14 @@ A behaviour tree for microcontrollers and small devices. A C99 port of
 - 384 bytes of code (Cortex-M0+, `-Os`); the library itself uses no static RAM,
   and each `BT_RANDOM` adds 1 byte
 - Trees can be defined in C99 or in C++11 and later (Arduino)
+
+## Documentation
+
+- [Guide](docs/guide.md): how a tick works, patterns, common mistakes
+- [API reference](docs/api.md)
+- [Skill for AI agents](skills/behaviortree-c/SKILL.md): to use it with Claude
+  Code, copy the `skills/behaviortree-c` folder into `.claude/skills/` in your
+  project
 
 ## Quick start
 

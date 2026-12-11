@@ -1,0 +1,39 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        compiler: [{ cc: gcc, cxx: g++ }, { cc: clang, cxx: clang++ }]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test, examples and C++ check
+        run: make test examples cxx CC=${{ matrix.compiler.cc }} CXX=${{ matrix.compiler.cxx }}
+
+      - name: Test with sanitizers
+        run: |
+          make clean
+          make test CC=${{ matrix.compiler.cc }} CFLAGS="-std=c99 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-sanitize-recover=all"
+
+  arm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi
+
+      - name: Build for Cortex-M0+ and report size
+        run: make size

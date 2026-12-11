@@ -48,8 +48,8 @@ void device_step(device_t *dev)
 3. Never block. Return `BT_RUNNING` and continue on the next tick.
 4. Every tick starts at the root. Earlier tasks in a sequence run again, so
    they must be safe to repeat: check a sensor or a flag.
-5. No halt or finish hook exists. The branch that takes over must switch off
-   what the abandoned task switched on.
+5. No halt or finish hook exists. Clear the outputs before each tick, let tasks
+   set them, and apply them after the tick.
 6. Priority order is importance: safety first, idle behaviour last.
 7. State goes in the context, not in globals or nodes. Nodes are `const`.
 8. A `BT_DECORATOR` function cannot tell its nodes apart; state it keeps is

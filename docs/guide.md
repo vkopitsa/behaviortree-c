@@ -99,7 +99,10 @@ static bt_status_t send_hello(void *ctx)
 
 **Switch things off yourself.** A task is not told when the tree stops ticking
 it. If a motor must stop when another branch takes over, stop it in the first
-task of that branch, or set all outputs from the context after the tick.
+task of that branch, or use the simplest pattern: clear the outputs in your
+context before each tick, let tasks set what they want, and apply them after the
+tick. An abandoned branch then switches off by itself, as in
+[vacuum.c](../examples/vacuum.c).
 
 ## Decorators
 

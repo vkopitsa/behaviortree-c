@@ -19,6 +19,8 @@ A behaviour tree for microcontrollers and small devices. A C99 port of
 
 - [Guide](docs/guide.md): how a tick works, patterns, common mistakes
 - [API reference](docs/api.md)
+- [Robot vacuum example](examples/vacuum.c): a realistic controller that uses
+  every node type
 - [Skill for AI agents](skills/behaviortree-c/SKILL.md): to use it with Claude
   Code, copy the `skills/behaviortree-c` folder into `.claude/skills/` in your
   project
@@ -161,7 +163,7 @@ by hand; the macros need at least one child.
 ```bash
 make test       # unit tests
 make cxx        # checks that the macros compile as C++11
-make examples   # build/running and build/guard_dog
+make examples   # build/running, build/guard_dog and build/vacuum
 make bench      # time per tick on this machine
 make size       # Cortex-M0+ size and stack use, needs arm-none-eabi-gcc
 ```

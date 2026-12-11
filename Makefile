@@ -26,7 +26,7 @@ $(BUILD)/%: examples/%.c src/bt.c include/bt.h | $(BUILD)
 test: $(BUILD)/test_bt
 	./$(BUILD)/test_bt
 
-examples: $(BUILD)/running $(BUILD)/guard_dog
+examples: $(BUILD)/running $(BUILD)/guard_dog $(BUILD)/vacuum
 
 # time per tick on this machine
 $(BUILD)/bench: bench/bench.c src/bt.c include/bt.h | $(BUILD)

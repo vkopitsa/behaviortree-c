@@ -4,14 +4,16 @@ behaviortree-c is a behaviour tree library for microcontrollers and small
 devices, written in C99. It is a port of
 [behaviortree-go](https://github.com/vkopitsa/behaviortree-go).
 
-A behaviour tree decides what a device should do next. You write small
-functions that check or do one thing, arrange them in a tree, and call
-`bt_tick()` from your main loop. The tree picks which functions run, based on
-what the others report.
+A behaviour tree decides what a device does next. You write small functions.
+Each function checks one thing or does one thing. You put the functions in a
+tree and call `bt_tick()` from your main loop. The results of the functions tell
+the tree which function to run next.
 
-It suits devices with several behaviours that compete for the same hardware: a
-robot that patrols but stops to recharge, a pump controller with fault
-handling, a toy that reacts to buttons and sensors.
+Use it when several behaviours use the same hardware. Examples:
+
+- a robot that patrols and stops to charge
+- a pump controller that handles faults
+- a toy that reacts to buttons and sensors
 
 | Document | Content |
 |---|---|

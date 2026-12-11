@@ -2,10 +2,10 @@
 
 ## Words used here
 
-- **Task**: a leaf of the tree. Your function; it checks or does one thing.
+- **Task**: a leaf of the tree. It is your function. It checks one thing or does one thing.
 - **Node**: any element of the tree: a task, a composite or a decorator.
 - **Tick**: one pass through the tree, started by `bt_tick()`.
-- **Context**: your own data. The pointer given to `bt_init()` reaches every task.
+- **Context**: your own data. Every task gets the pointer that you give to `bt_init()`.
 
 ## Statuses
 
@@ -21,9 +21,9 @@ Every node reports one of three results.
 
 A tick starts at the root every time.
 
-- A **sequence** is "do this, then this". It stops at the first child that
+- A **sequence** means "do this, then this". It stops at the first child that
   returns failure or running.
-- A **priority** is "do the first thing that works". It stops at the first child
+- A **priority** means "do the first thing that works". It stops at the first child
   that returns success or running.
 
 ```c
@@ -65,11 +65,12 @@ Define children before their parents.
 ## Writing tasks
 
 **Do not block.** A task that waits in a loop or calls a delay stops the whole
-tree. Start the work, return `BT_RUNNING`, and check again on the next tick.
+tree. Start the work and return `BT_RUNNING`. Check the work again on the next
+tick.
 
-**Expect to be called again.** Because each tick starts at the root, a task
-that already succeeded is called again while a later one is running. Test the
-real state first, so that repeating the call does no harm:
+**Make each task safe to repeat.** Each tick starts at the root. While a later
+task returns running, the tree calls the earlier tasks again. Check the real
+state first, so that a second call does no harm:
 
 ```c
 static bt_status_t open_door(void *ctx)
@@ -97,22 +98,26 @@ static bt_status_t send_hello(void *ctx)
 }
 ```
 
-**Switch things off yourself.** A task is not told when the tree stops ticking
-it. If a motor must stop when another branch takes over, stop it in the first
-task of that branch, or use the simplest pattern: clear the outputs in your
-context before each tick, let tasks set what they want, and apply them after the
-tick. An abandoned branch then switches off by itself, as in
+**Switch outputs off yourself.** The tree does not tell a task that it stopped
+ticking it. The simplest pattern has three steps:
+
+1. Clear the outputs in your context before each tick.
+2. Let the tasks set the outputs that they need.
+3. Apply the outputs after the tick.
+
+If the tree stops a branch, its outputs then go off. See
 [vacuum.c](../examples/vacuum.c).
 
 ## Decorators
 
 `BT_INVERT`, `BT_ALWAYS_SUCCEED`, `BT_ALWAYS_FAIL` and `BT_UNTIL_FAIL` change
-how a child's result is read. All of them pass running through.
+the result of a child. If the child returns running, these nodes also return
+running.
 
 `BT_DECORATOR` calls your function, which decides whether to tick the child.
 
-A decorator function is not told which node called it, so any state it keeps in
-the context is shared by every node that uses that function.
+A decorator function does not know which node called it. If two nodes use the
+same function, they share the state that the function keeps in the context.
 
 ### Time limit
 
@@ -139,12 +144,13 @@ static bt_status_t with_timeout(bt_t *bt, const bt_node_t *child)
 }
 ```
 
-Increase `robot->tick` before each `bt_tick()` call, and start it at 2. The
-failure lasts as long as the tree keeps coming this way.
+Start `robot->tick` at 2. Add 1 to it before each `bt_tick()` call. After the
+limit, the node returns failure on each tick that reaches it. If one tick does
+not reach it, the clock starts again.
 
 ## Random choice
 
-`BT_RANDOM` picks one child and stays with it while that child is running.
+`BT_RANDOM` selects one child and keeps it while that child returns running.
 
 ```c
 static void start(bt_t *tree, const bt_node_t *root, robot_t *robot)
@@ -156,8 +162,8 @@ static void start(bt_t *tree, const bt_node_t *root, robot_t *robot)
 
 Without one of these two lines the order is the same after every boot.
 
-The running child is stored with the node. Two `bt_t` instances that share a
-random node would disturb each other, so give each instance its own.
+The node stores the running child. Two `bt_t` instances that share a random
+node change each other's choice. Give each instance its own random node.
 
 ## Using a tree from another file
 
@@ -172,25 +178,25 @@ const bt_node_t *const robot_tree = &idle_task;
 
 ## Adding the library to a project
 
-Copy `include/bt.h` and `src/bt.c` into your project. There is nothing to
-configure.
+Copy `include/bt.h` and `src/bt.c` into your project. No configuration is
+necessary.
 
 - `BT_UNTIL_FAIL_MAX` changes the default limit. Set it as a compiler flag, so
   that every file sees the same value: `-DBT_UNTIL_FAIL_MAX=4`.
-- **C++ and Arduino:** C++11 or newer. Keep `bt.c` as a `.c` file. In C++ a
-  task must cast the context: `static_cast<robot_t *>(ctx)`. Arduino expects
-  both files next to the sketch or in a library's `src/` folder.
+- **C++ and Arduino:** use C++11 or newer. Keep `bt.c` as a `.c` file. In C++, a
+  task must cast the context: `static_cast<robot_t *>(ctx)`. For Arduino, put
+  the two files next to the sketch or in the `src/` folder of a library.
 
-The library has been built for Cortex-M0+ and run on a desktop. It has not been
-run on a board.
+The library builds for Cortex-M0+, and its tests run on a desktop. No one ran it
+on a board yet.
 
 ## Common mistakes
 
 | Mistake | Result | Instead |
 |---|---|---|
-| a delay inside a task | nothing else runs | return `BT_RUNNING` |
-| a one-off action with no check | repeated every tick | test a sensor or a flag |
-| expecting a stop notice | outputs stay on | switch off in the branch that takes over |
-| a task that returns running for ever, early in a priority | later branches never run | put a condition before it, or a time limit |
+| a delay inside a task | the tree stops | return `BT_RUNNING` |
+| a one-time action with no check | the action repeats on every tick | check a sensor or a flag |
+| waiting for a stop message from the tree | outputs stay on | clear the outputs before each tick |
+| an early child of a priority always returns running | later branches never run | put a condition before it, or a time limit |
 | no seed for `BT_RANDOM` | same order every boot | `bt_seed()` or `tree.rand` |
-| ticking from an interrupt and the main loop | corrupted state | one caller only |
+| ticks from an interrupt and from the main loop | damaged state | tick from one place only |

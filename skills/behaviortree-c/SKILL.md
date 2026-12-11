@@ -1,11 +1,11 @@
 ---
 name: behaviortree-c
-description: Use when writing or reviewing C or C++ code that uses the behaviortree-c library (bt.h, bt_tick, BT_SEQUENCE, BT_PRIORITY), such as behaviour logic for a robot or microcontroller firmware, or when a tree built with it behaves unexpectedly.
+description: Use when you write or review C or C++ code that uses the behaviortree-c library (bt.h, bt_tick, BT_SEQUENCE, BT_PRIORITY). Examples are robot logic and microcontroller firmware. Also use when such a tree behaves incorrectly.
 ---
 
 # behaviortree-c
 
-A behaviour tree in C99 for microcontrollers: `bt.h` and `bt.c`, no heap.
+behaviortree-c is a C99 behaviour tree for microcontrollers. It has two files, `bt.h` and `bt.c`. It does not use the heap.
 
 ## Shape of a program
 
@@ -42,22 +42,22 @@ void device_step(device_t *dev)
 
 ## Rules
 
-1. A task is `bt_status_t fn(void *ctx)` and returns its status. There is no
-   `task->success()` call.
-2. Define children before parents, and pass them as `&node`.
-3. Never block. Return `BT_RUNNING` and continue on the next tick.
-4. Every tick starts at the root. Earlier tasks in a sequence run again, so
-   they must be safe to repeat: check a sensor or a flag.
-5. No halt or finish hook exists. Clear the outputs before each tick, let tasks
-   set them, and apply them after the tick.
-6. Priority order is importance: safety first, idle behaviour last.
-7. State goes in the context, not in globals or nodes. Nodes are `const`.
-8. A `BT_DECORATOR` function cannot tell its nodes apart; state it keeps is
-   shared between them.
-9. `BT_RANDOM` needs `bt_seed()` or `tree.rand`, and must not be shared by two
-   `bt_t` instances.
+1. Write each task as `bt_status_t fn(void *ctx)`. Return the status. No
+   `task->success()` call exists.
+2. Define children before parents. Pass each child as `&node`.
+3. Never block. Return `BT_RUNNING`. Continue the work on the next tick.
+4. Every tick starts at the root, so earlier tasks in a sequence run again.
+   Make them safe to repeat. Check a sensor or a flag.
+5. No halt or finish hook exists. Clear the outputs before each tick. Let the
+   tasks set them. Apply them after the tick.
+6. Order the children of a priority by importance. Put safety first and idle behaviour last.
+7. Keep state in the context, not in globals or nodes. Nodes are `const`.
+8. A `BT_DECORATOR` function does not know which node called it. Its nodes share
+   its state.
+9. For `BT_RANDOM`, call `bt_seed()` or set `tree.rand`. Do not share a random
+   node between two `bt_t` instances.
 10. Do not add `malloc` or build nodes at run time. Use the `BT_*` macros.
-11. Tick one tree from one place, never from both an interrupt and the main loop.
+11. Tick each tree from one place. Never tick it from an interrupt and also from the main loop.
 
 ## Nodes
 
@@ -76,14 +76,19 @@ void device_step(device_t *dev)
 | Symptom | Likely cause |
 |---|---|
 | a branch never runs | an earlier priority child always returns success or running |
-| an action repeats | the task does not check whether it is already done |
-| an output stays on | the branch was left and nothing switched it off |
+| an action repeats | the task does not check if the work is complete |
+| an output stays on | the tree stopped the branch, and no code cleared the output |
 | until-fail returns running | the child succeeded `n` times without failing |
 | link error for `bt_tick` | `bt.c` is not in the build |
 
 ## Check your work
 
-Test tasks on the host: fill the context by hand, call `bt_tick()`, and compare
-the status and the outputs. The library needs no hardware.
+Test the tasks on the host:
 
-Full reference: `docs/api.md` and `docs/guide.md` in the library repository.
+1. Set the values in the context by hand.
+2. Call `bt_tick()`.
+3. Compare the status and the outputs with the expected values.
+
+The library needs no hardware.
+
+For the full reference, read `docs/api.md` and `docs/guide.md` in the library repository.

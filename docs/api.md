@@ -1,13 +1,13 @@
 # API reference
 
-Everything is declared in [`include/bt.h`](../include/bt.h).
+[`include/bt.h`](../include/bt.h) declares all types, functions and macros.
 
 ## Types
 
 | Type | Meaning |
 |---|---|
 | `bt_status_t` | `BT_SUCCESS`, `BT_FAILURE`, `BT_RUNNING` |
-| `bt_node_t` | one node; read-only |
+| `bt_node_t` | one node, read-only |
 | `bt_t` | one tree instance: `root`, `ctx`, `rand`, `seed` |
 | `bt_task_fn` | `bt_status_t fn(void *ctx)` |
 | `bt_decorator_fn` | `bt_status_t fn(bt_t *bt, const bt_node_t *child)` |
@@ -17,21 +17,21 @@ Everything is declared in [`include/bt.h`](../include/bt.h).
 
 | Function | What it does |
 |---|---|
-| `void bt_init(bt_t *bt, const bt_node_t *root, void *ctx)` | prepares an instance; clears `rand` and sets the default seed |
-| `void bt_seed(bt_t *bt, uint32_t seed)` | seeds the built-in generator; 0 selects the default |
+| `void bt_init(bt_t *bt, const bt_node_t *root, void *ctx)` | prepares an instance, clears `rand` and sets the default seed |
+| `void bt_seed(bt_t *bt, uint32_t seed)` | sets the seed of the built-in generator. The value 0 selects the default seed. |
 | `bt_status_t bt_tick(bt_t *bt)` | runs the tree once from the root |
-| `bt_status_t bt_node_tick(bt_t *bt, const bt_node_t *node)` | runs one node; for custom decorators |
-| `void bt_reset(const bt_node_t *node)` | makes random nodes from `node` down forget their running child |
+| `bt_status_t bt_node_tick(bt_t *bt, const bt_node_t *node)` | runs one node. Use it in custom decorators. |
+| `void bt_reset(const bt_node_t *node)` | clears the running child of each random node at or below `node` |
 
-A `NULL` node or task function gives `BT_FAILURE`.
+A `NULL` node or a `NULL` task function gives `BT_FAILURE`.
 
-`bt_reset()` does not touch your context.
+`bt_reset()` does not change your context.
 
 ## Macros
 
-Each macro declares `static const bt_node_t name`. Children are passed as
-pointers. A node may have up to 255 children, and the same node may appear in
-several places (but see random nodes in the [guide](guide.md#random-choice)).
+Each macro declares `static const bt_node_t name`. Pass the children as
+pointers. A node may have up to 255 children. The same node may appear in
+several places. For random nodes, see the [guide](guide.md#random-choice).
 
 | Macro | Children | Result |
 |---|---|---|
@@ -48,8 +48,8 @@ several places (but see random nodes in the [guide](guide.md#random-choice)).
 
 ### Until fail
 
-In one tick the child is repeated while it succeeds, at most `n` times
-(`BT_UNTIL_FAIL_MAX`, 16 by default).
+In one tick, the node runs the child again while the child succeeds. The limit
+is `n` runs. The default limit is `BT_UNTIL_FAIL_MAX`, which is 16.
 
 | The child returns | The node returns |
 |---|---|
@@ -57,5 +57,5 @@ In one tick the child is repeated while it succeeds, at most `n` times
 | running | running |
 | success `n` times | running |
 
-With `n` set to 1 the child runs once per tick. `n` set to 0 selects the
-default.
+If `n` is 1, the child runs one time in each tick. If `n` is 0, the node uses
+the default limit.

@@ -5,15 +5,16 @@
 ![C99](https://img.shields.io/badge/C-99-00599C.svg)
 ![Cortex-M0+](https://img.shields.io/badge/Cortex--M0%2B-384%20bytes-brightgreen.svg)
 
-A behaviour tree for microcontrollers and small devices. A C99 port of
+behaviortree-c is a behaviour tree library for microcontrollers and small
+devices. It is a C99 port of
 [behaviortree-go](https://github.com/vkopitsa/behaviortree-go).
 
 - Two files: `include/bt.h` and `src/bt.c`
 - No heap, no libc calls
 - Tree nodes are `const`, so they stay in flash
-- 384 bytes of code (Cortex-M0+, `-Os`); the library itself uses no static RAM,
-  and each `BT_RANDOM` adds 1 byte
-- Trees can be defined in C99 or in C++11 and later (Arduino)
+- 384 bytes of code (Cortex-M0+, `-Os`)
+- No static RAM in the library. Each `BT_RANDOM` node adds 1 byte.
+- You can define trees in C99, or in C++11 and later (Arduino)
 
 ## Documentation
 
@@ -55,19 +56,19 @@ int main(void)
 ```
 
 Copy `bt.h` and `bt.c` into your firmware project. Use the `BT_*` macros at file
-scope or inside a function; each one declares a `static const bt_node_t`.
+scope or inside a function. Each macro declares a `static const bt_node_t`.
 
 ## Nodes
 
 | Macro | Result |
 |---|---|
 | `BT_TASK(name, fn)` | whatever `fn(ctx)` returns |
-| `BT_SEQUENCE(name, &a, &b, ...)` | runs in order; stops at the first child that does not succeed |
-| `BT_PRIORITY(name, &a, &b, ...)` | runs in order; stops at the first child that does not fail |
-| `BT_RANDOM(name, &a, &b, ...)` | runs one random child, and stays with it while it is running |
+| `BT_SEQUENCE(name, &a, &b, ...)` | runs the children in order and stops at the first one that does not succeed |
+| `BT_PRIORITY(name, &a, &b, ...)` | runs the children in order and stops at the first one that does not fail |
+| `BT_RANDOM(name, &a, &b, ...)` | runs one random child, and keeps that child while it returns running |
 | `BT_INVERT(name, &child)` | swaps success and failure |
-| `BT_ALWAYS_SUCCEED(name, &child)` | success unless running |
-| `BT_ALWAYS_FAIL(name, &child)` | failure unless running |
+| `BT_ALWAYS_SUCCEED(name, &child)` | success, or running if the child returns running |
+| `BT_ALWAYS_FAIL(name, &child)` | failure, or running if the child returns running |
 | `BT_UNTIL_FAIL(name, &child)` | repeats the child until it fails, then succeeds |
 | `BT_UNTIL_FAIL_N(name, n, &child)` | the same, with at most `n` iterations per tick |
 | `BT_DECORATOR(name, fn, &child)` | your function decides when to tick the child |
@@ -86,23 +87,25 @@ BT_DECORATOR(guarded_drive, only_when_armed, &drive_task);
 
 ## Behaviour to know about
 
-- **Every tick starts at the root.** A sequence whose second task is running
-  runs the first task again on the next tick, as in the Go version. Higher
-  priority branches can therefore take over at any time.
-- **A task is not told when it is abandoned.** If something must be switched off,
-  do that in the branch that takes over.
-- **`BT_RANDOM` remembers its running child**, even if the tree took another
-  branch in between. `bt_reset(&node)` clears that.
+- **Every tick starts at the root.** Assume that the second task of a sequence
+  returns running. On the next tick, the sequence runs the first task again, as
+  in the Go version. A branch with higher priority can thus take control on any
+  tick.
+- **The tree does not tell a task that it stopped ticking it.** Clear all outputs
+  before each tick, or switch them off in the branch that takes control.
+- **`BT_RANDOM` remembers its running child**, also if the tree used another
+  branch after that. `bt_reset(&node)` clears this memory.
 - **`BT_RANDOM` keeps that memory with the node**, not with the `bt_t`. Two tree
   instances must not share a random node.
-- **Random numbers** come from a built-in xorshift32. It repeats the same order
-  on every boot unless you call `bt_seed()`. To use a hardware RNG, set
+- **Random numbers** come from a built-in xorshift32 generator. The order is the
+  same after every boot, unless you call `bt_seed()`. To use a hardware RNG, set
   `tree.rand = my_rng;` after `bt_init()`.
-- **Stack use** grows with tree depth: `bt_node_tick` takes 16 bytes per level on
-  Cortex-M0+ at `-Os` (more in an unoptimised build), plus the frames of your own functions.
+- **Stack use** increases with the depth of the tree. On Cortex-M0+ at `-Os`,
+  `bt_node_tick` uses 16 bytes for each level. An unoptimised build uses more.
+  Your own functions also use stack.
 - **Not thread or interrupt safe.** Tick a tree from one context.
 - **Limits:** 255 children per node.
-- **AVR:** `const` data is copied to RAM there. This library does not use
+- **AVR:** the compiler copies `const` data to RAM. This library does not use
   `PROGMEM`.
 
 ## Performance
@@ -116,13 +119,13 @@ BT_DECORATOR(guarded_drive, only_when_armed, &drive_task);
 | each `BT_RANDOM` node | as above | 1 byte more |
 | each tree instance (`bt_t`) | 0 | 16 bytes |
 
-Stack: 8 bytes for `bt_tick`, then 16 bytes for each level of the tree, plus
-whatever your tasks and custom decorators use. A tick never allocates.
+Stack: `bt_tick` uses 8 bytes. Each level of the tree uses 16 bytes. Your tasks
+and custom decorators use more. A tick never allocates memory.
 
 ### Speed
 
-Time per tick on an Apple M3 Pro (`-O2`), next to the same trees in
-behaviortree-go (Go 1.27.1) on the same machine:
+The table shows the time for one tick on an Apple M3 Pro (`-O2`). The Go column
+shows the same trees in behaviortree-go (Go 1.27.1) on the same machine.
 
 | Tree | C | Go |
 |---|---|---|
@@ -135,11 +138,12 @@ behaviortree-go (Go 1.27.1) on the same machine:
 | invert | 3.0 ns | 7.4 ns |
 | until fail, 5 iterations | 9.9 ns | 31.8 ns |
 
-These are desktop numbers. They compare the two libraries, but they do not tell
-you how long a tick takes on a microcontroller, and no timing has been taken on
-one. The tasks here do nothing, so the figures are the cost of the tree alone;
-in a real device your sensor reads and drivers will usually dominate. The work
-per tick grows with the number of nodes visited.
+These are desktop numbers. Use them to compare the two libraries. They do not
+give the time of a tick on a microcontroller. No one measured that time yet.
+
+The tasks in this test do nothing, so the numbers show the cost of the tree only.
+In a real device, your sensor reads and drivers usually use most of the time. A
+tick that visits more nodes does more work.
 
 Run `make bench` to measure on your machine, and `make size` for the memory
 figures.
@@ -149,14 +153,14 @@ figures.
 | Go | C |
 |---|---|
 | a task calls `Success()`, `Fail()` or `Running()` | a task returns `BT_SUCCESS`, `BT_FAILURE` or `BT_RUNNING` |
-| nodes are allocated at run time | nodes are static and `const` |
+| the program allocates nodes at run time | nodes are static and `const` |
 | `Start()` and `Finish()` hooks on every node | no hooks |
-| `UntilFail` loops with no limit | at most `BT_UNTIL_FAIL_MAX` (16) iterations per tick, then running |
-| empty priority or random signals nothing | they fail |
+| `UntilFail` loops with no limit | after `BT_UNTIL_FAIL_MAX` (16) iterations in one tick, it returns running |
+| an empty priority or random node reports no result | it returns failure |
 | `Random` does not pass its child's result to its parent | it does |
 
-An empty sequence succeeds in both. The empty-composite cases can only be built
-by hand; the macros need at least one child.
+An empty sequence succeeds in the two versions. The macros need one child or
+more, so you can make an empty node only by hand.
 
 ## Build
 
